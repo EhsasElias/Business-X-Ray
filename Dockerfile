@@ -9,7 +9,7 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && useradd --create-home xray && mkdir data && chown xray data
-COPY app.py sources.py review.py ./
+COPY app.py sources.py review.py guided.py ./
 COPY --from=web /ui/dist dist
 USER xray
 VOLUME /app/data

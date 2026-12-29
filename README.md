@@ -29,7 +29,7 @@ Open http://127.0.0.1:8000. This release requires an API server. Opening index.h
 
 ## How to get useful results
 
-1. Supply only authorized, sanitized material. For public URLs use HTTPS, no query or fragment. Each URL reads one HTML/text response and strips scripts and styles. For JS applications include the relevant components and tests. No browser execution, login, automated crawling, active security testing or code execution.
+1. Supply only authorized, sanitized material. For public URLs use HTTPS, no query or fragment. Each URL reads one HTML/text response and strips scripts and styles. For JS applications include the relevant components and tests. For rendered views see local sign-in below. No automatic login, automated crawling, active security testing or code execution.
 2. Enter a public GitHub repository root URL for a default-branch snapshot. Use a path filter to focus on one journey. For private projects upload selected files or ZIP. Include corresponding tests, CSV or XLSX examples and a short specification. No stored repository credentials. GitHub public API limits apply.
 3. Review the exact excerpts, edit or remove sensitive content, and add another source to compare layers. Redaction is best effort. Remove identifiers, credentials and confidential material yourself. The sample, paths and business context are sent to OpenAI in three metered passes. The assistant sends your question and saved findings separately. Full uploads are not archived by the app. Findings including quotes, labels, team activity and separately attached evidence persist in SQLite.
 4. Two model reviews examine customer experience and business consistency independently. A third model review can discard candidates. Local validation requires an exact quote and valid source index. It does not generate findings. Lines refer to the edited sample. Confidence is a model estimate. A quote supports investigation but does not prove a defect or loss.
@@ -40,3 +40,17 @@ Open http://127.0.0.1:8000. This release requires an API server. Opening index.h
 Local pilot for a trusted team. 10 MB uploads, 40 direct files, 30 MB expanded ZIP, 3,000 entries. Repositories and ZIP entries up to 500 KB per file. Up to 16 selected files and 60,000 characters in total. Multi-file snapshots take up to 9,000 characters per file. Spreadsheets sample four sheets, 300 rows and 30 columns each using cached cell values. Up to 12 prioritized findings per review. Repeat with a narrower path or different files for more coverage. Never interpret a clean sample as an exhaustive audit.
 
 Tests use simulated provider and network responses. Validate live access, account spending limits and data handling before using real projects. See [remaining work](docs/ROADMAP.md).
+
+## Local sign-in and rendered pages on Windows
+
+Stop the running server first. From the project root with the existing Python 3.12 virtual environment, run the following command and enter your **Business X-Ray username** when prompted. The script installs Playwright and its Chromium build, builds Vue and starts one loopback-only server. Use a personal workstation and a trusted, authorized site. No remote or Docker desktop control is provided.
+
+```powershell
+powershell.exe -NoProfile -File .\start-guided.ps1
+```
+
+Open Smart scan → Website. Enter the original public HTTPS URL without query parameters. Preview pauses on common login routes and password/OTP inputs. For a JavaScript-only login, choose **Open browser to sign in** directly. Check the address in the temporary Chromium window. Type credentials and any OTP only into that site's own form. Never paste passwords, cookies or recovery keys into X-Ray.
+
+Return to the original browser tab on the same HTTPS host after sign-in. Navigate to the desired view and wait for it to load, then choose **Continue after login** in X-Ray. Each capture samples selected interface labels and layout counts at 1366 and 390 CSS pixels. Navigate manually and choose **Add current page** for additional pages. The isolated window expires after ten minutes. Close the session when done.
+
+This is a user-directed review of selected rendered views. The browser does not submit business actions, follow every link, confirm successful authentication independently, or test real mobile hardware. Login detection is heuristic. The collector skips form values, cookie storage and table bodies. Labels, alerts and headings can still identify people. Review and remove any sensitive material before consenting to AI analysis. Only the configured local X-Ray user and originating session can request captures. The AI step still requires OPENAI_API_KEY.

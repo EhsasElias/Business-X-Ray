@@ -26,6 +26,7 @@ from fastapi.staticfiles import StaticFiles
 from openpyxl import Workbook
 
 import review
+import guided
 import sources
 
 DB = os.getenv("XR_DB", "data/xray.sqlite")
@@ -222,6 +223,7 @@ def auth(mode: str, p: dict, req: Request, res: Response):
 
 @app.post("/api/logout")
 def logout(req: Request, res: Response):
+    guided.command(digest(req.cookies.get("xr", "")), "close")
     with db() as c:
         c.execute(
             "delete from sessions where token=?", (digest(req.cookies.get("xr", "")),)
@@ -277,6 +279,7 @@ def state(u=Depends(user)):
 
         return dict(
             **{**u, "otp": bool(u["otp"])},
+            guided=u["name"] == os.getenv("XR_GUIDED_USER"),
             ai=bool(os.getenv("OPENAI_API_KEY")),
             model=review.MODEL,
             members=rows("select name,role from members where org=?"),
@@ -285,6 +288,23 @@ def state(u=Depends(user)):
             attachments=rows("select id,filename,issue from evidence where org=?"),
             events=rows("select * from events where org=? order by id desc"),
         )
+
+
+@app.post("/api/guided/{action}")
+def guided_action(action: str, req: Request, p: dict, u=Depends(editor)):
+    require(
+        req.client.host in ("127.0.0.1", "::1")
+        and req.url.hostname in ("localhost", "127.0.0.1", "::1")
+        and u["name"] == os.getenv("XR_GUIDED_USER"),
+        "Local operator only",
+        403,
+    )
+    require(action in ("open", "capture", "close"))
+    target = str(p.get("target", "")).strip()
+    if action == "open":
+        require(0 < len(target) <= 500)
+        limit(("browser", u["name"]), 8, 300)
+    return guided.command(digest(req.cookies["xr"]), action, target)
 
 
 @app.post("/api/preview")

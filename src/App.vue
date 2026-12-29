@@ -162,6 +162,7 @@ const metrics = computed(() => [
 ]);
 const when = (n) => new Date(n * 1000).toLocaleString(t("ar", "en"));
 function go(n) {
+  if (n !== 1 && live.value) closeWindow();
   page.value = n;
   menu.value = false;
   filter.value = sev.value = status.value = "";
@@ -252,7 +253,73 @@ function restore() {
   pending.value = false;
   kind.value = preview.value.kind;
 }
+const needLogin = ref(false),
+  live = ref(false),
+  openedTarget = ref(""),
+  captured = ref(0);
+async function closeWindow() {
+  if (live.value) await api("guided/close", {}).catch(() => {});
+  live.value = false;
+  captured.value = 0;
+}
+function guidedAction(action) {
+  act(async () => {
+    if (action === "close") {
+      await closeWindow();
+      return;
+    }
+    const r = await api("guided/" + action, { target: target.value });
+    if (r.opened) {
+      live.value = true;
+      openedTarget.value = target.value;
+      needLogin.value = true;
+      return;
+    }
+    if (r.waiting)
+      throw Error(
+        t(
+          "أكمل الدخول ثم افتح الصفحة المطلوبة في التبويب الأصلي على نفس الموقع.",
+          "Finish signing in and open the intended page on the original site and tab.",
+        ),
+      );
+    if (r.empty)
+      throw Error(
+        t(
+          "لم تظهر عناوين كافية. انتظر أو اختر صفحة أخرى.",
+          "No readable labels yet. Wait or choose another page.",
+        ),
+      );
+    if (r.occupied)
+      throw Error(
+        t(
+          "توجد نافذة مشغولة. أغلقها ثم أعد المحاولة.",
+          "Close the existing browser window and retry.",
+        ),
+      );
+    if (!r.docs) {
+      live.value = false;
+      captured.value = 0;
+      throw Error(
+        t(
+          "تعذر الاتصال بالنافذة. تحقق من تثبيت Chromium ثم أعد فتحها.",
+          "Browser unavailable. Check Chromium installation and reopen.",
+        ),
+      );
+    }
+    if (preview.value?.docs.some((d) => d.text === r.docs[0].text))
+      throw Error(t("هذه العينة موجودة بالفعل", "Already captured"));
+    r.docs[0].path += " #" + ++captured.value;
+    if (preview.value) {
+      preview.value.docs.push(r.docs[0]);
+      preview.value.eligible++;
+      consent.value = false;
+    } else acceptPreview(r);
+  });
+}
 function source(k) {
+  closeWindow();
+  needLogin.value = false;
+  if (k === "mixed") k = "web";
   portion.value = "";
   kind.value = k;
   target.value = "";
@@ -270,29 +337,36 @@ function read() {
     for (const file of files.value)
       f.append("files", file, file.webkitRelativePath || file.name);
     const v = await api("preview", f);
-    if (pending.value) {
-      const old = basket.value;
-      const start = old.docs.length;
-      preview.value = {
-        kind: "mixed",
-        docs: [
-          ...old.docs,
-          ...v.docs.map((d) => ({
-            ...d,
-            path: "[" + kind.value + " " + (start + 1) + "] " + d.path,
-          })),
-        ],
-        eligible: old.eligible + v.eligible,
-        revision: [old.revision, v.revision].filter(Boolean).join(","),
-      };
-      basket.value = null;
-      pending.value = false;
-    } else {
-      preview.value = { ...v, kind: kind.value };
-      label.value = (target.value || files.value[0]?.name || "").slice(0, 200);
+    if (v.login) {
+      needLogin.value = true;
+      return;
     }
-    consent.value = false;
+    acceptPreview(v);
   });
+}
+function acceptPreview(v) {
+  if (pending.value) {
+    const old = basket.value;
+    const start = old.docs.length;
+    preview.value = {
+      kind: "mixed",
+      docs: [
+        ...old.docs,
+        ...v.docs.map((d) => ({
+          ...d,
+          path: "[" + kind.value + " " + (start + 1) + "] " + d.path,
+        })),
+      ],
+      eligible: old.eligible + v.eligible,
+      revision: [old.revision, v.revision].filter(Boolean).join(","),
+    };
+    basket.value = null;
+    pending.value = false;
+  } else {
+    preview.value = { ...v, kind: kind.value };
+    label.value = (target.value || files.value[0]?.name || "").slice(0, 200);
+  }
+  consent.value = false;
 }
 function scan() {
   act(async () => {
@@ -374,6 +448,7 @@ function print() {
 }
 function logout() {
   act(async () => {
+    await closeWindow();
     await api("logout", {});
     location.reload();
   });
@@ -586,7 +661,7 @@ function enable() {
           </section>
           <section v-else class="stack">
             <h2>{{ t("اختر مصدر المراجعة", "Select a review source") }}</h2>
-            <div v-if="!preview" class="choices">
+            <div v-if="!preview && !live" class="choices">
               <button
                 v-for="(icon, k) in types"
                 :class="{ selected: k === kind }"
@@ -595,7 +670,82 @@ function enable() {
                 <component :is="icon" />{{ l(k) }}
               </button>
             </div>
-            <template v-if="!preview">
+            <section
+              v-if="
+                kind === 'web' && (needLogin || db.guided) && (!preview || live)
+              "
+              class="stack notice"
+            >
+              <b v-if="needLogin && !live">{{
+                t(
+                  "يلزم تسجيل الدخول للوصول إلى الصفحات الداخلية. توقف الفحص قبل تحليل صفحة الدخول.",
+                  "Sign-in required. Review paused before analyzing the login screen.",
+                )
+              }}</b>
+              <template v-if="live">
+                <b>{{
+                  t(
+                    "سجّل الدخول بنفسك في النافذة الجديدة وأكمل رمز التحقق إن طُلب.",
+                    "Sign in directly in the new window and complete any verification.",
+                  )
+                }}</b>
+                <code>{{ openedTarget }}</code>
+                <p>
+                  {{
+                    t(
+                      "افتح الصفحة المطلوبة في التبويب نفسه ثم تابع هنا. سيُفحص العرض العادي وعرض 390 بكسل. يمكنك إضافة صفحات أخرى خلال 10 دقائق. لا تُرسل كلمة المرور أو الرمز. راجع العناوين واحذف أي بيانات شخصية قبل التحليل.",
+                      "Open the page in the same tab, then continue here. Samples desktop and 390px layouts. Add other views within 10 minutes. Never share credentials. Remove personal data from labels before analysis.",
+                    )
+                  }}
+                </p>
+                <button
+                  class="primary"
+                  :disabled="busy || preview?.docs.length >= 16"
+                  @click="guidedAction('capture')"
+                >
+                  {{
+                    preview
+                      ? t("إضافة الصفحة الحالية", "Add current page")
+                      : t("متابعة الفحص بعد الدخول", "Continue after login")
+                  }}
+                </button>
+                <button :disabled="busy" @click="guidedAction('close')">
+                  {{ t("إغلاق جلسة المتصفح", "Close browser session") }}
+                </button>
+              </template>
+              <template v-else-if="db.guided">
+                <p>
+                  {{
+                    t(
+                      "للمواقع التي تتطلب الدخول أو تستخدم JavaScript، افتح جلسة محلية مؤقتة لموقع موثوق ومصرّح لك بمراجعته.",
+                      "For sign-in or JavaScript pages, open a temporary local session only for a trusted site you may review.",
+                    )
+                  }}
+                </p>
+                <button
+                  :disabled="busy || !target.trim()"
+                  @click="guidedAction('open')"
+                >
+                  {{
+                    t("فتح المتصفح لتسجيل الدخول", "Open browser to sign in")
+                  }}
+                </button>
+              </template>
+              <template v-else-if="needLogin"
+                ><p>
+                  {{
+                    t(
+                      "شغّل وضع المتصفح المحلي من PowerShell ثم أعد المحاولة.",
+                      "Start local browser mode in PowerShell and retry.",
+                    )
+                  }}
+                </p>
+                <code
+                  >powershell.exe -NoProfile -File .\start-guided.ps1</code
+                ></template
+              >
+            </section>
+            <template v-if="!preview && !live">
               <button v-if="pending" @click="restore">
                 {{ t("العودة للعينة السابقة", "Back to previous sample") }}
               </button>
@@ -615,6 +765,7 @@ function enable() {
                 dir="ltr"
                 type="url"
                 v-model="target"
+                @input="needLogin = false"
                 :placeholder="
                   kind === 'web'
                     ? 'https://example.com/checkout'
@@ -648,7 +799,7 @@ function enable() {
                 {{ t("معاينة المحتوى", "Preview material") }}
               </button></template
             >
-            <template v-else>
+            <template v-else-if="preview">
               <div class="row">
                 <b
                   >{{ preview.docs.length }} / {{ preview.eligible }}
@@ -676,6 +827,7 @@ function enable() {
               >
               <input
                 v-model="label"
+                dir="auto"
                 maxlength="200"
                 :placeholder="t('اسم الفحص', 'Scan label')"
               />

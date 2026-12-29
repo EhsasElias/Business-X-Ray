@@ -60,40 +60,45 @@ def redact(s):
     )
 
 
+def public_target(url):
+    u = urlsplit(url)
+    if (
+        u.scheme != "https"
+        or not u.hostname
+        or u.username is not None
+        or u.port not in (443, None)
+        or "%" in u.hostname
+        or "\\" in u.netloc
+    ):
+        raise ValueError("Public HTTPS only")
+    host = u.hostname.encode("idna").decode()
+    ips = [
+        ipaddress.ip_address(a[4][0])
+        for a in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+    ]
+    if not ips or any(
+        not ip.is_global
+        or ip.is_multicast
+        or ip.is_reserved
+        or ip.is_link_local
+        or (
+            ip.version == 6
+            and (
+                ip.ipv4_mapped
+                or ip.sixtofour
+                or ip.teredo
+                or ip in ipaddress.ip_network("64:ff9b::/96")
+            )
+        )
+        for ip in ips
+    ):
+        raise ValueError("Address blocked")
+    return u, host, ips
+
+
 def get(url, cap=1500000):
     for _ in range(4):
-        u = urlsplit(url)
-        if (
-            u.scheme != "https"
-            or not u.hostname
-            or u.username is not None
-            or u.port not in (443, None)
-            or "%" in u.hostname
-            or "\\" in u.netloc
-        ):
-            raise ValueError("Public HTTPS only")
-        host = u.hostname.encode("idna").decode()
-        ips = [
-            ipaddress.ip_address(a[4][0])
-            for a in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
-        ]
-        if not ips or any(
-            not ip.is_global
-            or ip.is_multicast
-            or ip.is_reserved
-            or ip.is_link_local
-            or (
-                ip.version == 6
-                and (
-                    ip.ipv4_mapped
-                    or ip.sixtofour
-                    or ip.teredo
-                    or ip in ipaddress.ip_network("64:ff9b::/96")
-                )
-            )
-            for ip in ips
-        ):
-            raise ValueError("Address blocked")
+        u, host, ips = public_target(url)
         conn = http.client.HTTPSConnection(
             host, 443, timeout=8, context=ssl.create_default_context()
         )
@@ -195,6 +200,8 @@ def snapshot(kind, target, files, focus=""):
             raise ValueError("HTML or text required")
         html = raw.decode("utf-8", "replace")
         html = re.sub(r"(?is)<(script|style|svg)\b.*?</\1>|<!--.*?-->", "", html)
+        if login_screen(url, html):
+            return dict(login=True, docs=[], eligible=0, revision="")
         html = re.sub(r'(?i)\s(?:value|nonce|integrity|data-[\w-]+)="[^"]*"', "", html)
         add(url.split("?")[0], html.replace("><", ">\n<"), MAX)
         seen = 1
@@ -264,3 +271,21 @@ def snapshot(kind, target, files, focus=""):
     if not docs:
         raise ValueError("No readable material")
     return dict(docs=docs, eligible=seen, revision=ref)
+
+
+def login_path(path):
+    return bool(
+        re.search(
+            r"(?i)(?:^|/)(?:log[-_]?in|sign[-_]?in|otp|mfa|two-factor-challenge)(?:[./]|$)",
+            path,
+        )
+    )
+
+
+def login_screen(url, html):
+    return login_path(urlsplit(url).path) or bool(
+        re.search(
+            r"""(?is)<input\b[^>]*\b(?:type\s*=\s*['"]?password\b|autocomplete\s*=\s*['"]?(?:current-password|one-time-code)\b)""",
+            html,
+        )
+    )
