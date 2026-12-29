@@ -1,0 +1,1 @@
+Each invoice may have only one paid row. Pending rows should be excluded from total paid. These are synthetic data for testing.

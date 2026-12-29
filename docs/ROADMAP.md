@@ -1,15 +1,10 @@
-# Business X-Ray AI
+# Release status
 
-## Production roadmap (not implemented)
+Implemented local pilot with Vue 3, FastAPI, SQLite, two in-process review threads, login, optional authenticator codes, recovery keys, isolated workspaces, admin/editor/viewer invitations, AI-assisted review, tracking and exports. A restart marks interrupted reviews failed. Start a new review to retry.
 
-- Laravel API, MySQL, Redis queue workers; Vue 3 RTL/LTR dashboard.
-- Tenant-scoped workspaces, authentication, roles and audit logs.
-- URL scan: authorized public HTTP(S) targets only; isolated worker, public IP validation and pinned DNS, redirect validation, private network egress denial, time and size limits. No active exploitation.
-- Findings: evidence, severity, confidence, owner, due date, status, history and verification. Financial exposure must distinguish estimates from verified losses.
-- Data and code connectors: read-only credentials, encrypted secrets, explicit authorization.
-- Impact map, AI recommendations, human-approved fixes, regression tests and reports.
-- CI: unit, integration, tenant isolation, SSRF, browser RTL/LTR and accessibility tests.
+## Before a public deployment
 
-## Release gates
-
-No production deployment until authentication, tenant isolation, scanner network isolation, persistent audit history and automated tests are verified. Demo data must be explicitly labeled.
+- Restrict registration, enforce spend limits and isolate URL acquisition with a separate egress policy and resource budgets. Add TLS, external rate limits, file quarantine, encrypted storage, retention controls, tested restoration and session revocation.
+- Add a durable queue and scheduler, shared database and migrations, independent tenant and load tests, and live integration checks. The earlier Laravel/MySQL/Redis design is not implemented.
+- Add selected private connectors, rendered browser journey and performance metrics, automated regression runs, email alerts and subscription management. Currently verification is human, alerts are in-app and reports show possible impact without financial loss claims.
+- Verify Docker builds and release configuration in the target environment. No hosted deployment is configured.

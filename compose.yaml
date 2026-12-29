@@ -1,0 +1,12 @@
+services:
+  xray:
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: ["xray:/app/data"]
+    environment:
+      - OPENAI_API_KEY
+      - XR_MODEL
+      - XR_SIGNUP_KEY
+    mem_limit: 1g
+volumes:
+  xray:

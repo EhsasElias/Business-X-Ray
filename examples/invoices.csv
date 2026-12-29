@@ -1,0 +1,4 @@
+invoice,amount,currency,status
+INV-701,450,SAR,paid
+INV-701,450,SAR,paid
+INV-702,200,SAR,pending
