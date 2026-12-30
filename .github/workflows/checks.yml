@@ -18,3 +18,15 @@ jobs:
       - run: npm run build
       - run: python -m unittest discover -s tests -v
       - run: docker build -t business-xray:test .
+  windows-browser:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m venv .venv
+      - name: Launch installed Windows browser without downloading Chromium
+        shell: powershell
+        run: .\start-guided.ps1 -Username test -CheckBrowser

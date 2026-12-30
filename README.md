@@ -43,11 +43,13 @@ Tests use simulated provider and network responses. Validate live access, accoun
 
 ## Local sign-in and rendered pages on Windows
 
-Stop the running server first. From the project root with the existing Python 3.12 virtual environment, run the following command and enter your **Business X-Ray username** when prompted. The script installs Playwright and its Chromium build, builds Vue and starts one loopback-only server. Use a personal workstation and a trusted, authorized site. No remote or Docker desktop control is provided.
+Stop the running server first. From the project root with the existing Python 3.12 virtual environment, run the following command and enter your **Business X-Ray username** when prompted. The script installs the Playwright Python package, builds Vue and starts one loopback-only server. Use a personal workstation and a trusted, authorized site. No remote or Docker desktop control is provided.
 
 ```powershell
 powershell.exe -NoProfile -File .\start-guided.ps1
 ```
+
+Windows tries installed Microsoft Edge, then Google Chrome and finally cached Chromium in a temporary profile. No browser download runs by default. If none are available, append `-InstallChromium` to the launch command to explicitly download the headed browser. Run `npm.cmd ci` when frontend dependencies change.
 
 Open Smart scan → Website. Enter the original public HTTPS URL without query parameters. Preview pauses on common login routes and password/OTP inputs. For a JavaScript-only login, choose **Open browser to sign in** directly. Check the address in the temporary Chromium window. Type credentials and any OTP only into that site's own form. Never paste passwords, cookies or recovery keys into X-Ray.
 

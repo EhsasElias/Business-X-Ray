@@ -58,3 +58,25 @@ class GuidedTests(unittest.TestCase):
         for k in ("hidden", "test@example.org", "123456"):
             self.assertNotIn(k, sample)
         page.set_viewport_size.assert_called_with(page.viewport_size)
+
+    @patch.object(guided.sys, "platform", "win32")
+    def test_windows_prefers_edge(self):
+        engine = Mock()
+        guided.launch(engine)
+        engine.chromium.launch.assert_called_once_with(
+            channel="msedge", headless=False, chromium_sandbox=True
+        )
+
+    @patch.object(guided.sys, "platform", "win32")
+    def test_windows_uses_chrome_without_edge(self):
+        engine = Mock()
+        engine.chromium.launch.side_effect = [RuntimeError(), "chrome"]
+        self.assertEqual(guided.launch(engine), "chrome")
+        self.assertEqual(engine.chromium.launch.call_args.kwargs["channel"], "chrome")
+
+    @patch.object(guided.sys, "platform", "win32")
+    def test_windows_can_still_use_cached_chromium(self):
+        engine = Mock()
+        engine.chromium.launch.side_effect = [RuntimeError(), RuntimeError(), "cached"]
+        self.assertEqual(guided.launch(engine), "cached")
+        engine.chromium.launch.assert_called_with(headless=False, chromium_sandbox=True)

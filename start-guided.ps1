@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$Username)
+param([Parameter(Mandatory=$true)][string]$Username, [switch]$InstallChromium, [switch]$CheckBrowser)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $python = '.\.venv\Scripts\python.exe'
@@ -10,8 +10,18 @@ function Invoke-Checked {
     if ($LASTEXITCODE -ne 0) { throw 'Setup failed. Check the preceding command.' }
 }
 Invoke-Checked $python -m pip install -r requirements.txt 'playwright>=1.55,<2'
-Invoke-Checked $python -m playwright install chromium
-Invoke-Checked npm.cmd ci
+if ($InstallChromium) {
+    Invoke-Checked $python -m playwright install chromium --no-shell
+} else {
+    Write-Host 'Using installed Edge, Chrome or cached Chromium. No browser download.'
+}
+if ($CheckBrowser) {
+    Invoke-Checked $python -c 'from playwright.sync_api import sync_playwright; import guided; engine = sync_playwright().start(); browser = guided.launch(engine); print(browser.version); browser.close(); engine.stop()'
+    return
+}
+if (!(Test-Path '.\node_modules\.bin\vite.cmd')) {
+    Invoke-Checked npm.cmd ci --prefer-offline
+}
 Invoke-Checked npm.cmd run build
 if (!$env:XR_DB) { $env:XR_DB = "$env:LOCALAPPDATA\Business-X-Ray\xray.sqlite" }
 $env:XR_GUIDED_USER = $Username.Trim().ToLowerInvariant()
