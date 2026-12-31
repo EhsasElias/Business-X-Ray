@@ -194,3 +194,13 @@ class Tests(unittest.TestCase):
             self.assertEqual(
                 review.review([dict(path="a", text=sample)], "", "ar", lambda: None), []
             )
+
+    def test_provider_errors_hide_private_details(self):
+        import httpx
+        request = httpx.Request("POST", "https://example.org")
+        for status, expected in [(401, "key"), (403, "permission"), (404, "model"), (429, "quota"), (503, "provider")]:
+            response = httpx.Response(status, request=request, text="private content")
+            error = httpx.HTTPStatusError("private content", request=request, response=response)
+            self.assertEqual(review.failure_code(error), expected)
+        self.assertEqual(review.failure_code(httpx.ReadTimeout("private")), "network")
+        self.assertEqual(review.failure_code(ValueError("private")), "evidence")

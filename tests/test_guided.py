@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import ANY, Mock, patch
 
 import guided
 import sources
@@ -64,7 +64,7 @@ class GuidedTests(unittest.TestCase):
         engine = Mock()
         guided.launch(engine)
         engine.chromium.launch.assert_called_once_with(
-            channel="msedge", headless=False, chromium_sandbox=True
+            channel="msedge", headless=False, chromium_sandbox=True, env=ANY
         )
 
     @patch.object(guided.sys, "platform", "win32")
@@ -79,4 +79,12 @@ class GuidedTests(unittest.TestCase):
         engine = Mock()
         engine.chromium.launch.side_effect = [RuntimeError(), RuntimeError(), "cached"]
         self.assertEqual(guided.launch(engine), "cached")
-        engine.chromium.launch.assert_called_with(headless=False, chromium_sandbox=True)
+        engine.chromium.launch.assert_called_with(headless=False, chromium_sandbox=True, env=ANY)
+
+    @patch.dict(guided.os.environ, OPENAI_API_KEY="example", XR_SIGNUP_KEY="example")
+    def test_browser_environment(self):
+        engine = Mock()
+        guided.launch(engine)
+        env = engine.chromium.launch.call_args.kwargs["env"]
+        self.assertNotIn("OPENAI_API_KEY", env)
+        self.assertNotIn("XR_SIGNUP_KEY", env)

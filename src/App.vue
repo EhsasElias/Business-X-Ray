@@ -301,8 +301,8 @@ function guidedAction(action) {
       captured.value = 0;
       throw Error(
         t(
-          "تعذر الاتصال بالنافذة. تحقق من تثبيت Chromium ثم أعد فتحها.",
-          "Browser unavailable. Check Chromium installation and reopen.",
+          "تعذر الاتصال بالنافذة. تحقق من تثبيت Edge أو Chrome ثم أعد فتحها.",
+          "Browser unavailable. Check Edge or Chrome and reopen.",
         ),
       );
     }
@@ -368,6 +368,19 @@ function acceptPreview(v) {
   }
   consent.value = false;
 }
+const failure = computed(() => {
+  const reason = db.value.events.find(e => e.job === job.value && e.action === "failed")?.note;
+  const errors = {
+    key: ["لم تقبل الخدمة المفتاح. أعد تشغيل الخادم بمفتاح صالح.", "Key rejected. Restart with a valid API key."],
+    permission: ["راجع صلاحية استخدام النموذج في مشروع OpenAI.", "Check the project’s model permissions."],
+    model: ["تحقق من اسم النموذج XR_MODEL وإتاحته.", "Check XR_MODEL and its availability."],
+    quota: ["راجع الرصيد وحدود الطلبات قبل إعادة المحاولة.", "Check API quota and request limits before retrying."],
+    network: ["تعذر الاتصال بخدمة التحليل. تحقق من الشبكة.", "Could not reach the AI service. Check connectivity."],
+    evidence: ["تعذر التحقق من إجابة النموذج. جرّب عينة أصغر وأكثر تحديدًا.", "The response could not be validated. Try a smaller sample."],
+    provider: ["لم تكتمل استجابة الخدمة. راجع إعدادات النموذج.", "Provider error. Check model settings."],
+  };
+  return t(...(errors[reason] || ["تعذر إكمال الفحص. راجع السجل.", "Review failed. Check the timeline."]));
+});
 function scan() {
   act(async () => {
     const v = preview.value;
@@ -650,8 +663,8 @@ function enable() {
         <section class="notice" v-if="!db.ai && [0, 1, 9].includes(page)">
           {{
             t(
-              "التحليل متوقف حتى إعداد OPENAI_API_KEY على الخادم. يمكنك معاينة المصدر الآن.",
-              "Set OPENAI_API_KEY on the server to enable AI. Source preview is available.",
+              "المعاينة متاحة. لتفعيل التحليل أعد تشغيل start-guided.ps1 مع ‎-EnableAI ثم أدخل المفتاح في PowerShell.",
+              "Preview only. Restart start-guided.ps1 with -EnableAI to enter the API key in PowerShell.",
             )
           }}
         </section>
@@ -860,6 +873,8 @@ function enable() {
                   )
                 }}</label
               >
+              <p v-if="!db.ai">{{t("المعاينة فقط. أعد تشغيل السكربت مع ‎-EnableAI وأدخل المفتاح في PowerShell قبل الفحص.", "Preview only. Restart the script with -EnableAI and enter the key in PowerShell.")}}</p>
+              <p v-else-if="!consent">{{t("راجع العينة وأكّد الإذن أعلاه لتفعيل التحليل.", "Review the sample and confirm permission above to enable analysis.")}}</p>
               <button
                 class="primary"
                 :disabled="
@@ -1012,14 +1027,7 @@ function enable() {
                   ][current.stage]
                 }}</template
               >
-              <p v-else>
-                {{
-                  t(
-                    "تعذر إكمال الفحص. راجع السجل وإعدادات الخدمة وأعد المحاولة.",
-                    "Review the timeline and provider settings before retrying.",
-                  )
-                }}
-              </p>
+              <p v-else>{{ failure }}</p>
             </section>
             <template v-else>
               <div v-if="[0, 10].includes(page)" class="metrics">

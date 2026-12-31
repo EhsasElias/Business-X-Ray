@@ -1,5 +1,6 @@
 """One local, short-lived, operator-controlled browser. No saved user profiles."""
 
+import os
 import sys
 import queue
 import re
@@ -91,7 +92,9 @@ def check_views(page, host):
 
 
 def launch(engine):
-    options = dict(headless=False, chromium_sandbox=True)
+    browser_env = {k: v for k, v in os.environ.items()
+                   if k.upper() not in {"OPENAI_API_KEY", "XR_SIGNUP_KEY"}}
+    options = dict(headless=False, chromium_sandbox=True, env=browser_env)
     if sys.platform == "win32":
         # Playwright launches a clean temporary profile even with installed channels.
         for channel in ("msedge", "chrome"):

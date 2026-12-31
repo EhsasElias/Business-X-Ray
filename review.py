@@ -137,3 +137,16 @@ def review(docs, goal, lang, progress):
             -i["confidence"],
         ),
     )[:12]
+
+
+def failure_code(error):
+    """Only return stable public codes, never provider payloads or credentials."""
+    if isinstance(error, httpx.HTTPStatusError):
+        return {401: "key", 403: "permission", 404: "model", 429: "quota"}.get(
+            error.response.status_code, "provider"
+        )
+    if isinstance(error, httpx.RequestError):
+        return "network"
+    if isinstance(error, (ValueError, KeyError, TypeError)):
+        return "evidence"
+    return "unknown"

@@ -350,7 +350,7 @@ def run(j, u, docs, goal, lang):
     except Exception as e:
         with db() as c:
             c.execute('update jobs set status="failed" where id=?', (j,))
-            log(c, u, "failed", j, note=type(e).__name__)
+            log(c, u, "failed", j, note=review.failure_code(e))
     finally:
         gate.release()
 

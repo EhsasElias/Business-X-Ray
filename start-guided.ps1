@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$Username, [switch]$InstallChromium, [switch]$CheckBrowser)
+param([Parameter(Mandatory=$true)][string]$Username, [switch]$InstallChromium, [switch]$CheckBrowser, [switch]$EnableAI)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $python = '.\.venv\Scripts\python.exe'
@@ -25,4 +25,22 @@ if (!(Test-Path '.\node_modules\.bin\vite.cmd')) {
 Invoke-Checked npm.cmd run build
 if (!$env:XR_DB) { $env:XR_DB = "$env:LOCALAPPDATA\Business-X-Ray\xray.sqlite" }
 $env:XR_GUIDED_USER = $Username.Trim().ToLowerInvariant()
-& $python -m uvicorn app:app --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers
+$previousKey = $env:OPENAI_API_KEY
+try {
+    if ($EnableAI -and [string]::IsNullOrWhiteSpace($previousKey)) {
+        $secret = Read-Host 'OpenAI API key for this session (Enter for preview only)' -AsSecureString
+        if ($secret.Length -gt 0) {
+            $env:OPENAI_API_KEY = [System.Net.NetworkCredential]::new('', $secret).Password.Trim()
+        }
+        $secret.Dispose()
+    }
+    if ([string]::IsNullOrWhiteSpace($env:OPENAI_API_KEY)) {
+        Write-Host 'Preview only. Restart with -EnableAI to enter your API key.'
+    } else {
+        Write-Host 'API key configured. AI requests require confirmation in Smart Scan.'
+    }
+    Write-Host "Guided mode for $env:XR_GUIDED_USER at http://127.0.0.1:8000"
+    & $python -m uvicorn app:app --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers
+} finally {
+    $env:OPENAI_API_KEY = $previousKey
+}
